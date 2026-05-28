@@ -139,7 +139,8 @@ type setOptions struct {
 	isDefaultExists bool
 	defaultValue    string
 	// parser specifies what interface to use for reading the request & default values (e.g. `encoding.TextUnmarshaler`)
-	parser string
+	parser      string
+	isHexString bool
 }
 
 func tryToSetValue(value reflect.Value, field reflect.StructField, setter setter, tag string) (bool, error) {
@@ -173,6 +174,8 @@ func tryToSetValue(value reflect.Value, field reflect.StructField, setter setter
 			}
 		} else if k, v = head(opt, "="); k == "parser" {
 			setOpt.parser = v
+		} else if opt == "hexstring" {
+			setOpt.isHexString = true
 		}
 	}
 
@@ -326,6 +329,16 @@ func setWithProperType(val string, value reflect.Value, field reflect.StructFiel
 		return err
 	} else if ok, err = trySetCustom(val, value); ok {
 		return err
+	}
+
+	// If it's a hexstring, convert from hexadecimal to decimal
+	if opt.isHexString && val != "" {
+		val = strings.TrimSpace(val)
+		if intVal, err := strconv.ParseInt(val, 16, 64); err == nil {
+			val = strconv.FormatInt(intVal, 10)
+		} else if uintVal, err := strconv.ParseUint(val, 16, 64); err == nil {
+			val = strconv.FormatUint(uintVal, 10)
+		}
 	}
 
 	// If it is a string type, no spaces are removed, and the user data is not modified here
